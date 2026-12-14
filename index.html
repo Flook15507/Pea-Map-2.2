@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>วางแผนเส้นทางพิกัด & บันทึกรายงาน PEA new</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--ink:#1d1630;--mut:#6b6580;--line:#e4e0ec;--paper:#f6f4f9;--vio:#5a2a8a;--vio-d:#3f1d63;--vio-l:#efe8f8;--amb:#f2a900;--grn:#1f9d55;--grn-l:#e6f6ec;--red:#c62f3b;--red-l:#fdecee}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 'Noto Sans Thai','Sarabun',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-tap-highlight-color:transparent}
+.app{display:grid;grid-template-columns:430px 1fr;height:100dvh}
+.panel{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.head{background:var(--vio-d);color:#fff;padding:14px 16px 13px}
+.head h1{margin:0;font-size:17px;font-weight:700;line-height:1.35}
+.head p{margin:2px 0 0;font-size:12.5px;color:#cdbfe3}
+.prog{margin-top:12px;display:flex;align-items:center;gap:10px;font-size:13px}
+.bar{flex:1;height:8px;border-radius:99px;background:#ffffff26;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--amb);border-radius:99px;transition:width .4s}
+.scroll{flex:1;overflow-y:auto;padding:14px 14px 6px}
+.sec{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.sec h2{margin:0 0 10px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+.n{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--vio);color:#fff;font-size:12px}
+label,.lab{display:block;font-size:12.5px;color:var(--mut);margin-bottom:4px;font-weight:500}
+input[type=text],input[type=number]{width:100%;height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
+input:focus-visible,button:focus-visible{outline:3px solid #5a2a8a40;outline-offset:1px;border-color:var(--vio)}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .15s,transform .1s}
+button:active{transform:scale(.97)}
+.b-pri{background:var(--vio);color:#fff}.b-pri:hover{background:var(--vio-d)}
+.b-soft{background:var(--vio-l);color:var(--vio-d)}.b-soft:hover{background:#e3d6f3}
+.b-ok{background:var(--grn);color:#fff}.b-ok:hover{background:#17803f}
+.b-warn{background:#fff1cc;color:#7a4e00}.b-del{background:var(--red-l);color:var(--red)}
+.w{width:100%}.big{min-height:50px;font-size:16px}.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fg{margin-bottom:10px}
+.meta{font-size:12px;color:var(--mut)}.km{color:#17803f;font-weight:600}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--vio-l);border-radius:11px;padding:3px;gap:3px}
+.seg label{margin:0;position:relative}.seg input{position:absolute;opacity:0;inset:0}
+.seg span{display:block;text-align:center;padding:9px 6px;border-radius:9px;font-size:13px;font-weight:600;color:var(--vio-d);cursor:pointer}
+.seg input:checked+span{background:#fff;box-shadow:0 1px 4px #0002}.seg input:focus-visible+span{outline:3px solid #5a2a8a40}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{border:1.5px solid var(--line);border-radius:12px;padding:12px;background:#fff;transition:background .3s,border-color .3s}
+.item.completed{background:var(--grn-l);border-color:#8fd3a9}
+.main{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.badge{flex:none;width:32px;height:32px;border-radius:50%;background:var(--amb);color:#3a2600;display:grid;place-items:center;font-weight:800;font-size:14px}
+.completed .badge{background:var(--grn);color:#fff}
+.info{flex:1;min-width:0}.info b{display:block;word-break:break-word}
+.ico{width:36px;min-height:36px;padding:0;flex:none}
+.pea{display:flex;gap:8px;margin-top:10px}.pea input{height:40px;flex:1;min-width:0}.pea button{min-height:40px}
+.pea-done{margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#17663a;font-weight:600}
+.pea-done button{min-height:34px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.acts button{min-height:40px;font-size:13.5px}
+.empty{text-align:center;color:var(--mut);padding:18px 8px;font-size:14px}
+.foot{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
+.mapwrap{position:relative;min-height:0}#map{position:absolute;inset:0}
+.tools{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:8px;z-index:2}
+.tools button{width:46px;height:46px;min-height:46px;padding:0;background:#fff;color:var(--vio-d);box-shadow:0 2px 10px #0003;font-size:17px;font-weight:800}
+.tools button.on{background:var(--vio);color:#fff}
+#status{position:absolute;left:12px;right:70px;top:12px;z-index:2;background:#1d1630e8;color:#fff;border-radius:10px;padding:9px 12px;font-size:13px;opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .25s,transform .25s}
+#status.show{opacity:1;transform:none}
+.pin{width:34px;height:34px;border-radius:50% 50% 50% 0;background:var(--amb);transform:rotate(-45deg);display:grid;place-items:center;border:2.5px solid #fff;box-shadow:-3px 4px 6px #0005;cursor:pointer}
+.pin b{transform:rotate(45deg);font-size:14px;color:#3a2600;font-weight:800}
+.pin.done{background:var(--grn)}.pin.done b{color:#fff}
+.pin.pick{background:#fff;border:2.5px dashed var(--vio)}.pin.pick b{color:var(--vio)}
+.me{width:38px;height:38px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:22px;border:2.5px solid #1f6fe5;box-shadow:0 0 0 6px #1f6fe540,0 3px 8px #0004;animation:pulse 2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 14px #1f6fe500,0 3px 8px #0004}}
+@media(prefers-reduced-motion:reduce){.me{animation:none}*{transition:none!important}}
+.maplibregl-popup-content{border-radius:12px;padding:12px 14px;font:13.5px/1.5 'Noto Sans Thai',system-ui,sans-serif}
+.modal{display:none;position:fixed;inset:0;background:#120b1fb3;justify-content:center;align-items:center;z-index:9999;padding:16px}
+.sheet{background:#fff;padding:18px;border-radius:18px;width:100%;max-width:460px}.sheet h3{margin:0 0 12px;font-size:17px}
+.preview-img{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:10px;background:#000;margin-bottom:14px}
+@media(max-width:900px){.app{grid-template-columns:1fr;grid-template-rows:44dvh 1fr}.mapwrap{order:-1}.panel{border-right:0}}
+</style>
+</head>
+<body>
+<div class="app">
+ <aside class="panel">
+  <header class="head">
+   <h1>📍 วางแผนเส้นทางพิกัด & บันทึกรายงาน PEA new</h1>
+   <p>จัดลำดับเส้นทาง บันทึก PEA new ถ่ายภาพ และส่งออกรายงาน Excel</p>
+   <div class="prog"><span>เสร็จแล้ว <b id="completed-count">0 / 0</b></span><div class="bar"><i id="bar"></i></div><span>ทั้งหมด <b id="count">0</b> จุด</span></div>
+  </header>
+  <div class="scroll">
+   <section class="sec">
+    <h2>📁 ไฟล์งาน</h2>
+    <div class="g2">
+     <button class="b-soft" onclick="selectDirectory()">📂 เลือกโฟลเดอร์</button>
+     <button class="b-warn" onclick="loadIncompleteFromExcel()">📥 ดึงจาก Excel</button>
+    </div>
+    <div id="folder-info" class="meta" style="margin-top:8px;word-break:break-all">ยังไม่ได้เลือกโฟลเดอร์ (ระบบจะดาวน์โหลดไฟล์ให้แทน)</div>
+   </section>
+   <section class="sec">
+    <h2><span class="n">1</span>เพิ่มพิกัด</h2>
+    <div class="fg"><label for="label">ชื่อจุด / ข้อความกำกับ</label><input id="label" type="text" placeholder="เช่น เสาไฟฟ้า A1, หม้อแปลง 2"></div>
+    <div class="g2 fg">
+     <div><label for="lat">Latitude</label><input id="lat" type="number" step="any" inputmode="decimal" placeholder="13.7563"></div>
+     <div><label for="lng">Longitude</label><input id="lng" type="number" step="any" inputmode="decimal" placeholder="100.5018"></div>
+    </div>
+    <button class="b-pri w" onclick="addPoint()">＋ เพิ่มพิกัด</button>
+    <div class="meta" style="margin-top:8px">เคล็ดลับ: แตะบนแผนที่เพื่อเลือกพิกัดอัตโนมัติ</div>
+   </section>
+   <section class="sec">
+    <h2><span class="n">2</span>จัดลำดับเส้นทาง</h2>
+    <div class="lab">เริ่มคำนวณจาก</div>
+    <div class="seg">
+     <label><input type="radio" name="start" value="current" checked><span>🐢 ตำแหน่งฉัน</span></label>
+     <label><input type="radio" name="start" value="first"><span>📌 จุดแรกที่เพิ่ม</span></label>
+    </div>
+    <button class="b-pri w" style="margin-top:10px" onclick="planRoute()">🚗 จัดลำดับ (จุดใกล้สุดเป็นอันดับ 1)</button>
+   </section>
+   <section class="sec">
+    <h2><span class="n">3</span>ทำงานตามลำดับ</h2>
+    <div id="list" class="list"></div>
+   </section>
+  </div>
+  <footer class="foot">
+   <button id="btn-complete" class="b-ok big" onclick="completeWork()">✅ ทำงานครบ (บันทึกรายงาน .xls)</button>
+   <button class="b-del big" onclick="confirm('ล้างข้อมูลทั้งหมดใช่ไหม?')&&clearAll()">ล้าง</button>
+  </footer>
+ </aside>
+ <main class="mapwrap">
+  <div id="map"></div>
+  <div id="status" role="status"></div>
+  <div class="tools">
+   <button id="btn3d" class="on" onclick="toggle3D()" title="สลับมุมมอง 3D / 2D" aria-label="สลับมุมมอง 3D / 2D">3D</button>
+   <button onclick="fitAll()" title="ดูทุกจุด" aria-label="ดูทุกจุด">⤢</button>
+   <button onclick="useMyLocation()" title="ตำแหน่งของฉัน" aria-label="ตำแหน่งของฉัน">🎯</button>
+  </div>
+ </main>
+</div>
+
+<input type="file" id="fallback-excel-input" accept=".xls,.xlsx" style="display:none;" onchange="handleFallbackExcel(event)">
+<input type="file" id="native-camera-input" accept="image/*" capture="environment" style="display:none;" onchange="handleNativeCamera(event)">
+
+<div id="preview-modal" class="modal">
+ <div class="sheet">
+  <h3>📸 ตรวจสอบภาพถ่าย</h3>
+  <img id="preview-img" class="preview-img" src="" alt="ภาพถ่าย">
+  <div class="g2">
+   <button class="b-ok big" onclick="confirmAndSavePhoto()">✔ ใช้รูปนี้</button>
+   <button class="b-del big" onclick="cancelPreview()">✕ ถ่ายใหม่</button>
+  </div>
+ </div>
+</div>
+
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+let dirHandle = null;
+let activePointIdForCam = null;
+let capturedBlob = null;
+let watchId = null;
+
+let points = [], markers = [], startPos = null, planned = [];
+let myLocationMarker = null, pickMk = null, is3D = true, mapReady = false;
+
+// แผนที่ 3D (MapLibre GL): เอียงมุมมอง + อาคาร 3 มิติ + ภูมิประเทศ
+const map = new maplibregl.Map({
+  container: 'map',
+  style: 'https://tiles.openfreemap.org/styles/liberty',
+  center: [100.5018, 13.7563], zoom: 5.5, pitch: 55, bearing: -15, maxPitch: 75
+});
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'bottom-left');
+
+map.on('load', () => {
+  const vs = Object.keys(map.getStyle().sources).find(k => map.getSource(k).type === 'vector');
+  if (vs && !map.getLayer('building-3d')) {
+    map.addLayer({ id: 'building-3d', type: 'fill-extrusion', source: vs, 'source-layer': 'building', minzoom: 14,
+      paint: { 'fill-extrusion-color': '#d6d0de', 'fill-extrusion-opacity': .85,
+        'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 10],
+        'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0] } });
+  }
+  map.addSource('dem', { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 14,
+    tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'] });
+  map.setTerrain({ source: 'dem', exaggeration: 1.3 });
+  map.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'route-casing', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#fff', 'line-width': 9 } });
+  map.addLayer({ id: 'route-line', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#5a2a8a', 'line-width': 5 } });
+  mapReady = true;
+});
+
+function mk(lat, lng, cls, html, anchor, offset) {
+  const el = document.createElement('div');
+  el.className = cls; el.innerHTML = html;
+  return new maplibregl.Marker({ element: el, anchor, offset }).setLngLat([lng, lat]).addTo(map);
+}
+function go(lat, lng, zoom) {
+  map.flyTo({ center: [lng, lat], zoom, pitch: is3D ? 60 : 0, essential: true });
+}
+function setMe() {
+  if (!startPos) return;
+  if (myLocationMarker) myLocationMarker.setLngLat([startPos.lng, startPos.lat]);
+  else myLocationMarker = mk(startPos.lat, startPos.lng, 'me', '🐢', 'center', [0, 0])
+    .setPopup(new maplibregl.Popup({ offset: 26, closeButton: false }).setHTML('🐢 <b>ตำแหน่งปัจจุบันของคุณ</b>'));
+}
+function toggle3D() {
+  is3D = !is3D;
+  $('btn3d').classList.toggle('on', is3D);
+  $('btn3d').textContent = is3D ? '3D' : '2D';
+  if (mapReady) map.setTerrain(is3D ? { source: 'dem', exaggeration: 1.3 } : null);
+  map.easeTo({ pitch: is3D ? 60 : 0, bearing: is3D ? -15 : 0, duration: 800 });
+}
+function fitAll() {
+  const show = planned.length ? planned : points;
+  if (!show.length) return;
+  const b = new maplibregl.LngLatBounds();
+  show.forEach(p => b.extend([p.lng, p.lat]));
+  if (startPos) b.extend([startPos.lng, startPos.lat]);
+  map.fitBounds(b, { padding: 70, maxZoom: 17, pitch: is3D ? 55 : 0 });
+}
+function focusPoint(id) {
+  const show = planned.length ? planned : points, i = show.findIndex(p => p.id === id);
+  if (i < 0) return;
+  go(show[i].lat, show[i].lng, 17);
+  if (!markers[i].getPopup().isOpen()) markers[i].togglePopup();
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const $ = id => document.getElementById(id);
+let stT; function status(t){ const s = $('status'); s.textContent = t; s.classList.add('show'); clearTimeout(stT); stT = setTimeout(() => s.classList.remove('show'), 6000); }
+function valid(a,b){ return Number.isFinite(a) && Number.isFinite(b) && a>=-90 && a<=90 && b>=-180 && b<=180; }
+function hav(a,b){
+  const R = 6371, r = Math.PI/180, dLat = (b.lat-a.lat)*r, dLon = (b.lng-a.lng)*r;
+  const x = Math.sin(dLat/2)**2 + Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLon/2)**2;
+  return R*2*Math.atan2(Math.sqrt(x), Math.sqrt(1-x));
+}
+
+// เลือกโฟลเดอร์สำหรับบันทึกและอ่านไฟล์
+async function selectDirectory() {
+  if ('showDirectoryPicker' in window) {
+    try {
+      dirHandle = await window.showDirectoryPicker();
+      $('folder-info').innerHTML = `<b>โฟลเดอร์ที่เลือก:</b> ${dirHandle.name}`;
+      status(`เลือกโฟลเดอร์ ${dirHandle.name} เรียบร้อยแล้ว`);
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        alert('เกิดข้อผิดพลาดในการเลือกโฟลเดอร์: ' + err.message);
+      }
+    }
+  } else {
+    alert('เบราว์เซอร์นี้ไม่รองรับการเลือกโฟลเดอร์โดยตรง ระบบจะบันทึกผ่านการดาวน์โหลดแทน');
+  }
+}
+
+// ฟังก์ชั่นดึงและกรองเฉพาะจุดที่กรอกข้อมูลไม่ครบจากไฟล์ .xls
+async function loadIncompleteFromExcel() {
+  if (dirHandle) {
+    try {
+      status('กำลังค้นหาไฟล์ .xls ในโฟลเดอร์...');
+      let targetFileHandle = null;
+      let latestTime = 0;
+
+      // ค้นหาไฟล์ .xls หรือ .xlsx ที่ล่าสุดในโฟลเดอร์
+      for await (const entry of dirHandle.values()) {
+        if (entry.kind === 'file' && (entry.name.endsWith('.xls') || entry.name.endsWith('.xlsx'))) {
+          const file = await entry.getFile();
+          if (file.lastModified > latestTime) {
+            latestTime = file.lastModified;
+            targetFileHandle = file;
+          }
+        }
+      }
+
+      if (!targetFileHandle) {
+        alert('ไม่พบไฟล์รายงาน .xls หรือ .xlsx ในโฟลเดอร์ที่เลือกไว้');
+        return;
+      }
+
+      const arrayBuffer = await targetFileHandle.arrayBuffer();
+      processExcelData(arrayBuffer, targetFileHandle.name);
+
+    } catch (err) {
+      alert('เกิดข้อผิดพลาดในการอ่านไฟล์ในโฟลเดอร์: ' + err.message);
+    }
+  } else {
+    // ถ้ายังไม่ได้เลือกโฟลเดอร์ ให้เลือกไฟล์เองผ่านไฟล์เบราว์เซอร์
+    $('fallback-excel-input').click();
+  }
+}
+
+function handleFallbackExcel(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    processExcelData(e.target.result, file.name);
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function processExcelData(arrayBuffer, fileName) {
+  const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+  const firstSheetName = workbook.SheetNames[0];
+  const worksheet = workbook.Sheets[firstSheetName];
+  const jsonData = XLSX.utils.sheet_to_json(worksheet);
+
+  if (!jsonData || jsonData.length === 0) {
+    alert('ไม่พบข้อมูลในไฟล์ Excel');
+    return;
+  }
+
+  const loadedPoints = [];
+  let incompleteCount = 0;
+
+  jsonData.forEach((row, index) => {
+    // อ่านค่าพิกัดจากคอลัมน์
+    const coordStr = row['พิกัด (Latitude, Longitude)'] || row['Latitude, Longitude'] || '';
+    const label = row['ข้อความที่กรอก'] || row['ชื่อจุด'] || `จุดที่ ${index + 1}`;
+    const peaNewVal = (row['ตัวเลข PEA new'] && row['ตัวเลข PEA new'] !== 'ยังไม่ได้ระบุ') ? String(row['ตัวเลข PEA new']).trim() : '';
+    const imgName = (row['ไฟล์รูปภาพ'] && row['ไฟล์รูปภาพ'] !== 'ไม่มีรูปภาพ') ? row['ไฟล์รูปภาพ'] : null;
+
+    let lat = null, lng = null;
+    if (coordStr) {
+      const parts = coordStr.split(',');
+      if (parts.length === 2) {
+        lat = parseFloat(parts[0].trim());
+        lng = parseFloat(parts[1].trim());
+      }
+    }
+
+    if (valid(lat, lng)) {
+      // ตรวจสอบความสมบูรณ์: ถ้ายังไม่มี PEA new หรือ ยังไม่มีรูปภาพ ถือว่ายังไม่เสร็จ
+      const isCompleted = Boolean(peaNewVal) && Boolean(imgName);
+      
+      // เก็บจุดทั้งหมด แต่ถ้าต้องการดูจุดที่ยังไม่เสร็จ ให้เน้นจุดที่ยังไม่เรียบร้อย
+      if (!isCompleted) {
+        incompleteCount++;
+      }
+
+      loadedPoints.push({
+        id: Date.now() + index,
+        lat: lat,
+        lng: lng,
+        label: label,
+        peaNew: peaNewVal,
+        peaConfirmed: Boolean(peaNewVal),
+        imageFileName: imgName
+      });
+    }
+  });
+
+  if (loadedPoints.length > 0) {
+    points = loadedPoints;
+    planned = [];
+    clearLine();
+    render();
+    
+    // Zoom แผนที่ไปยังจุดแรกที่ดึงเข้ามา
+fitAll();
+    
+    status(`ดึงข้อมูลจากไฟล์ "${fileName}" เรียบร้อย: พบจุดที่ยังไม่เสร็จ ${incompleteCount} จุด (จากทั้งหมด ${points.length} จุด)`);
+    alert(`ดึงข้อมูลสำเร็จ!\nพบจุดที่กรอกข้อมูลไม่สมบูรณ์ ${incompleteCount} จุดขึ้นแสดงบนแผนที่เรียบร้อยครับ`);
+  } else {
+    alert('ไม่พบรูปแบบพิกัดที่ถูกต้องในไฟล์ Excel');
+  }
+}
+
+async function saveBlobToFile(blob, fileName) {
+  if (dirHandle) {
+    try {
+      const fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return true;
+    } catch (err) {
+      console.error('ไม่สามารถบันทึกลงโฟลเดอร์ได้ กำลังใช้วิธีดาวน์โหลดแทน...', err);
+    }
+  }
+  
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  return true;
+}
+
+// ขออนุญาตและเรียกใช้พิกัดตำแหน่ง GPS อัตโนมัติเมื่อเปิดหน้า
+function requestLocationPermission() {
+  if (!navigator.geolocation) {
+    status('อุปกรณ์ไม่รองรับการระบุตำแหน่ง GPS');
+    return;
+  }
+  
+  status('กำลังขออนุญาตเข้าถึงตำแหน่งปัจจุบัน...');
+  navigator.geolocation.getCurrentPosition(
+    position => {
+      startPos = { lat: position.coords.latitude, lng: position.coords.longitude };
+setMe();
+      go(startPos.lat, startPos.lng, 15);
+      status(`ระบุตำแหน่งสำเร็จ: ${startPos.lat.toFixed(4)}, ${startPos.lng.toFixed(4)}`);
+      startTrackingLocation();
+    },
+    error => {
+      status('โปรดอนุญาตให้เข้าถึงตำแหน่งเพื่อใช้งานระบุตำแหน่งที่แม่นยำ');
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+// อัปเดตตำแหน่งปัจจุบันแบบ Real-time ด้วยไอคอน 🐢
+function startTrackingLocation() {
+  if (!navigator.geolocation) return;
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+
+  watchId = navigator.geolocation.watchPosition(p => {
+    startPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+setMe();
+  }, err => {
+    status('ไม่สามารถระบุตำแหน่ง GPS ปัจจุบันได้');
+  }, {
+    enableHighAccuracy: true,
+    maximumAge: 3000,
+    timeout: 10000
+  });
+}
+
+function useMyLocation(){
+ if (!navigator.geolocation) return;
+ navigator.geolocation.getCurrentPosition(p => {
+  startPos = { lat: p.coords.latitude, lng: p.coords.longitude };
+setMe();
+  go(startPos.lat, startPos.lng, 15);
+  document.querySelector('input[value=current]').checked = true;
+  status(`พบตำแหน่งปัจจุบัน: ${startPos.lat.toFixed(4)}, ${startPos.lng.toFixed(4)}`);
+ }, () => status('ไม่สามารถระบุตำแหน่ง GPS ปัจจุบันได้'));
+}
+
+function addPoint(){
+ const lat = Number($('lat').value), lng = Number($('lng').value);
+ const label = $('label').value.trim();
+ if(!valid(lat,lng)){ status('กรุณากรอก Latitude (-90 ถึง 90) และ Longitude (-180 ถึง 180)'); return; }
+ 
+ points.push({
+  id: Date.now(),
+  lat, lng, 
+  label: label || `จุดที่ ${points.length+1}`,
+  peaNew: '',
+  peaConfirmed: false,
+  imageFileName: null
+ });
+$('lat').value=''; $('lng').value=''; $('label').value=''; if(pickMk){ pickMk.remove(); pickMk = null; }
+ planned = [];
+ render();
+go(lat, lng, Math.max(map.getZoom(), 15));
+ status('เพิ่มพิกัดแล้ว '+points.length+' จุด');
+}
+
+function removePoint(index){
+ points.splice(index,1);
+ planned = [];
+ clearLine();
+ render();
+ status('ลบจุดพิกัดเรียบร้อยแล้ว');
+}
+
+// ยืนยันการใส่ตัวเลข "PEA new"
+function confirmPea(id) {
+  const pt = points.find(p => p.id === id);
+  if (!pt) return;
+  
+  const inputEl = document.getElementById(`pea-input-${id}`);
+  const val = inputEl ? inputEl.value.trim() : '';
+  
+  if (!val) {
+    alert('กรุณากรอกตัวเลข PEA new ก่อนยืนยัน');
+    return;
+  }
+  
+  pt.peaNew = val;
+  pt.peaConfirmed = true; // ยืนยันสำเร็จ
+  
+  render();
+  status(`ยืนยัน PEA new: ${val} สำเร็จ (เปลี่ยนเป็นสีเขียวแล้ว)`);
+}
+
+function editPea(id) {
+  const pt = points.find(p => p.id === id);
+  if (!pt) return;
+  pt.peaConfirmed = false;
+  render();
+}
+
+function render(){
+ markers.forEach(m => m.remove());
+ markers = [];
+ const show = planned.length ? planned : points;
+
+ show.forEach((p, i) => {
+  const done = p.peaConfirmed && p.imageFileName; // สมบูรณ์เมื่อมีทั้ง PEA new และรูปภาพ
+  const pop = `<b>${esc(p.label)}</b> (ลำดับ ${i+1})<br>${done ? '🟢 ข้อมูลครบถ้วน ✔' : '🚧 ข้อมูลยังไม่ครบ'}${p.peaNew ? `<br>PEA new: <b>${esc(p.peaNew)}</b>` : ''}${p.imageFileName ? `<br>รูปภาพ: ${esc(p.imageFileName)}` : ''}<br>${p.lat}, ${p.lng}`;
+  markers.push(mk(p.lat, p.lng, 'pin' + (done ? ' done' : ''), `<b>${i+1}</b>`, 'bottom', [0, -7])
+    .setPopup(new maplibregl.Popup({ offset: [0, -40], closeButton: false }).setHTML(pop)));
+ });
+
+ const nDone = points.filter(p => p.peaConfirmed && p.imageFileName).length;
+ $('count').textContent = points.length;
+ $('completed-count').textContent = `${nDone} / ${points.length}`;
+ $('bar').style.width = points.length ? (nDone / points.length * 100) + '%' : '0';
+
+ const list = $('list');
+ list.innerHTML = '';
+ if(!show.length){ list.innerHTML = '<div class="empty">ยังไม่มีพิกัด<br>แตะบนแผนที่ หรือกรอกพิกัดด้านบน แล้วกด “เพิ่มพิกัด”</div>'; return; }
+
+ show.forEach((p, i) => {
+  const prev = i === 0 ? startPos : show[i-1];
+  const done = p.peaConfirmed && p.imageFileName;
+  const idx = points.findIndex(pt => pt.id === p.id);
+  const el = document.createElement('div');
+  el.className = 'item' + (done ? ' completed' : '');
+  el.innerHTML = `
+   <div class="main" onclick="focusPoint(${p.id})">
+    <div class="badge">${i+1}</div>
+    <div class="info"><b>${esc(p.label)}</b>
+     <div class="meta">${p.lat}, ${p.lng}</div>
+     ${prev ? `<div class="meta km">ห่างจาก${i === 0 ? 'ตำแหน่งของคุณ' : 'จุดก่อนหน้า'} ${hav(prev, p).toFixed(2)} กม.</div>` : ''}
+    </div>
+    <button class="ico b-del" aria-label="ลบจุด" onclick="event.stopPropagation();confirm('ลบจุดนี้ใช่ไหม?')&&removePoint(${idx !== -1 ? idx : i})">🗑</button>
+   </div>
+   ${p.peaConfirmed
+     ? `<div class="pea-done"><span>✔ PEA new: <b>${esc(p.peaNew)}</b></span><button class="b-soft" onclick="editPea(${p.id})">แก้ไข</button></div>`
+     : `<div class="pea"><input type="text" id="pea-input-${p.id}" value="${esc(p.peaNew || '')}" placeholder="กรอก PEA new" onkeydown="if(event.key==='Enter')confirmPea(${p.id})"><button class="b-ok" onclick="confirmPea(${p.id})">ยืนยัน ✔</button></div>`}
+   <div class="acts">
+    <button class="${p.imageFileName ? 'b-soft' : 'b-warn'}" onclick="triggerNativeCamera(${p.id})">${p.imageFileName ? '✅ ถ่ายรูปใหม่' : '📷 ถ่ายรูป'}</button>
+    <button class="b-soft" onclick="navigate(${p.lat},${p.lng})">🧭 นำทาง</button>
+   </div>
+   ${p.imageFileName ? `<div class="meta" style="margin-top:6px;word-break:break-all">🖼 ${esc(p.imageFileName)}</div>` : ''}`;
+  list.appendChild(el);
+ });
+}
+
+function clearLine(){ if(mapReady) map.getSource('route').setData({ type: 'FeatureCollection', features: [] }); }
+
+function getStart(){
+ const mode = document.querySelector('input[name=start]:checked').value;
+ if(mode === 'first' && points.length) return { lat: points[0].lat, lng: points[0].lng };
+ return startPos;
+}
+
+// คำนวณระยะทางจากตำแหน่งปัจจุบันและเรียงพิกัดใกล้สุดเป็นลำดับที่ 1
+function planRoute(){
+ if(points.length < 2){ status('กรุณาเพิ่มอย่างน้อย 2 พิกัดเพื่อจัดลำดับ'); return; }
+ let start = getStart();
+ if(!start){ start = { lat: points[0].lat, lng: points[0].lng }; document.querySelector('input[value=first]').checked = true; }
+ let remaining = [...points], cur = start, out = [];
+ while(remaining.length){
+  let best = 0, bestD = Infinity;
+  remaining.forEach((p, i) => { const d = hav(cur, p); if(d < bestD){ bestD = d; best = i; } });
+  const next = remaining.splice(best, 1)[0];
+  next.fromDistance = bestD;
+  out.push(next);
+  cur = next;
+ }
+ planned = out;
+ clearLine();
+ render();
+ drawRoadRoute();
+ status(`คำนวณระยะทางเรียบร้อย: พิกัดใกล้ตำแหน่งปัจจุบันมากที่สุดเป็นลำดับที่ 1`);
+}
+
+async function drawRoadRoute(){
+ if(planned.length < 2) return;
+ const coords = planned.map(p => `${p.lng},${p.lat}`).join(';');
+ const url = `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=false`;
+ try{
+  const r = await fetch(url), d = await r.json();
+  if(d.code === 'Ok' && mapReady){
+   const g = d.routes[0].geometry;
+   map.getSource('route').setData({ type: 'Feature', geometry: g });
+   const b = new maplibregl.LngLatBounds();
+   g.coordinates.forEach(c => b.extend(c));
+   map.fitBounds(b, { padding: 70, pitch: is3D ? 55 : 0 });
+   return;
+  }
+ }catch(e){}
+ fitAll();
+ status('วาดเส้นทางถนนไม่สำเร็จ (ใช้ลำดับจุดตามระยะทางแทน)');
+}
+
+function navigate(lat, lng){
+ window.open(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`, '_blank');
+}
+
+// ถ่ายรูป
+function triggerNativeCamera(pointId) {
+  activePointIdForCam = pointId;
+  const input = $('native-camera-input');
+  input.value = '';
+  input.click();
+}
+
+function handleNativeCamera(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  capturedBlob = file;
+  const objectUrl = URL.createObjectURL(file);
+  $('preview-img').src = objectUrl;
+  $('preview-modal').style.display = 'flex';
+}
+
+async function confirmAndSavePhoto() {
+  if (!capturedBlob || !activePointIdForCam) return;
+
+  const listData = planned.length ? planned : points;
+  const idx = listData.findIndex(p => p.id === activePointIdForCam);
+  const pt = points.find(p => p.id === activePointIdForCam);
+  
+  const fileName = `IMG_NO${idx + 1}_${pt.label.replace(/\s+/g, '_')}.jpg`;
+
+  status(`กำลังบันทึกรูปภาพ ${fileName}...`);
+  const success = await saveBlobToFile(capturedBlob, fileName);
+
+  if (success) {
+    pt.imageFileName = fileName;
+    alert(`บันทึกภาพ "${fileName}" เรียบร้อยแล้ว`);
+    render();
+    $('preview-modal').style.display = 'none';
+    status(`บันทึกรูปภาพ ${fileName} สำเร็จแล้ว`);
+  }
+}
+
+function cancelPreview() {
+  $('preview-modal').style.display = 'none';
+  capturedBlob = null;
+  status('ยกเลิกการถ่ายภาพ');
+}
+
+// ปุ่ม “ทำงานครบ” : รวบรวมข้อมูล Export เป็นไฟล์ .xls (ชื่อไฟล์ dd-mm-yyyy.xls) และรีเซ็ตหน้า
+async function completeWork() {
+ if (!points.length) {
+  return alert('ยังไม่มีข้อมูลพิกัดในระบบ');
+ }
+
+ const listData = planned.length ? planned : points;
+ const excelRows = listData.map((pt, idx) => ({
+  'ลำดับ': idx + 1,
+  'พิกัด (Latitude, Longitude)': `${pt.lat}, ${pt.lng}`,
+  'ข้อความที่กรอก': pt.label,
+  'ตัวเลข PEA new': pt.peaNew || 'ยังไม่ได้ระบุ',
+  'ไฟล์รูปภาพ': pt.imageFileName || 'ไม่มีรูปภาพ'
+ }));
+
+ const worksheet = XLSX.utils.json_to_sheet(excelRows);
+ const workbook = XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(workbook, worksheet, "รายงานการปฏิบัติงาน");
+
+ const wbout = XLSX.write(workbook, { bookType: 'xls', type: 'array' });
+ const excelBlob = new Blob([wbout], { type: 'application/vnd.ms-excel' });
+
+ const today = new Date();
+ const dd = String(today.getDate()).padStart(2, '0');
+ const mm = String(today.getMonth() + 1).padStart(2, '0');
+ const yyyy = today.getFullYear();
+ const fileName = `${dd}-${mm}-${yyyy}.xls`;
+
+ status(`กำลังรวบรวมข้อมูลและส่งออกรายงาน ${fileName}...`);
+ const success = await saveBlobToFile(excelBlob, fileName);
+
+ if (success) {
+  alert(`ทำงานครบถ้วน! บันทึกรายงาน "${fileName}" เรียบร้อยแล้ว ระบบจะรีเซ็ตกลับไปหน้าแรกเพื่อเริ่มใหม่`);
+  resetToInitialState();
+ }
+}
+
+// รีเซ็ตหน้าแรกเพื่อใช้งานครั้งถัดไป
+function resetToInitialState() {
+ points = [];
+ planned = [];
+markers.forEach(m => m.remove());
+ markers = [];
+ clearLine();
+ $('lat').value = '';
+ $('lng').value = '';
+ $('label').value = '';
+ render();
+if (startPos) go(startPos.lat, startPos.lng, 15); else map.flyTo({ center: [100.5018, 13.7563], zoom: 5.5, pitch: is3D ? 55 : 0 });
+ status('รีเซ็ตระบบพร้อมสำหรับใช้งานครั้งถัดไป');
+}
+
+function clearAll(){
+ resetToInitialState();
+ status('ล้างข้อมูลทั้งหมดแล้ว');
+}
+
+map.on('click', e => {
+ const { lat, lng } = e.lngLat;
+ $('lat').value = lat.toFixed(6);
+ $('lng').value = lng.toFixed(6);
+ if (pickMk) pickMk.setLngLat([lng, lat]); else pickMk = mk(lat, lng, 'pin pick', '<b>＋</b>', 'bottom', [0, -7]);
+ status('เลือกพิกัดจากแผนที่แล้ว กด “เพิ่มพิกัด”');
+});
+
+// เริ่มระบบขออนุญาตตำแหน่งและติดตาม GPS ทันทีที่โหลดหน้าเว็บ
+requestLocationPermission();
+render();
+</script>
+</body>
+</html>
